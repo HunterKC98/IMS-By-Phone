@@ -1,0 +1,2624 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>手機相機版庫存系統</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            color: #333;
+            padding: 0;
+        }
+        
+        .container {
+            width: 100%;
+            margin: 0 auto;
+            background: white;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        header {
+            background: linear-gradient(90deg, #4b6cb7 0%, #182848 100%);
+            color: white;
+            padding: 15px 10px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        
+        header h1 {
+            margin-bottom: 8px;
+            font-size: 1.6rem;
+        }
+        
+        .tabs {
+            display: flex;
+            background: #f0f0f0;
+            border-bottom: 1px solid #ddd;
+            flex-shrink: 0;
+        }
+        
+        .tab {
+            padding: 15px 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+            border-bottom: 3px solid transparent;
+            font-size: 1rem;
+            flex: 1;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .tab.active {
+            background: white;
+            border-bottom: 3px solid #4b6cb7;
+            color: #4b6cb7;
+        }
+        
+        .tab-content {
+            display: none;
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        .tab-content.active {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+            padding: 15px;
+            margin: 10px;
+        }
+        
+        .card-title {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: #4b6cb7;
+            display: flex;
+            align-items: center;
+        }
+        
+        .card-title i {
+            margin-right: 10px;
+        }
+        
+        .mode-selector {
+            display: flex;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .mode-btn {
+            flex: 1;
+            padding: 12px 8px;
+            text-align: center;
+            background: #e9ecef;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+        }
+        
+        .mode-btn.active {
+            background: #4b6cb7;
+            color: white;
+        }
+        
+        .scan-area {
+            width: 100%;
+            height: 50vh;
+            background: #f0f0f0;
+            border: 3px solid #4b6cb7;
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        #video-container,
+        #video-container-date,
+        #search-video-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+        
+        #camera-video,
+        #camera-video-date,
+        #search-camera-video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        #camera-canvas,
+        #camera-canvas-date,
+        #search-camera-canvas {
+            display: none;
+        }
+        
+        .scan-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            z-index: 10;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .scan-guide {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 1.1rem;
+            padding: 0 15px;
+        }
+        
+        /* 二維條碼掃描框樣式 - 確保居中顯示 */
+        .scan-frame {
+            position: absolute;
+            width: 260px;
+            height: 260px;
+            border: 2px solid #4b6cb7;
+            border-radius: 8px;
+            box-shadow: 0 0 0 4000px rgba(0, 0, 0, 0.3);
+            z-index: 5;
+            /* 居中定位 */
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        
+        .btn {
+            padding: 12px 15px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin: 5px;
+        }
+        
+        .btn i {
+            margin-right: 10px;
+        }
+        
+        .btn-primary {
+            background: #4b6cb7;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #3a559d;
+        }
+        
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #218838;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        
+        .btn-warning {
+            background: #ffc107;
+            color: black;
+        }
+        
+        .btn-warning:hover {
+            background: #e0a800;
+        }
+        
+        .btn-info {
+            background: #17a2b8;
+            color: white;
+        }
+        
+        .btn-info:hover {
+            background: #138496;
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 0.9rem;
+        }
+        
+        th, td {
+            padding: 10px 5px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+            word-break: break-word;
+        }
+        
+        th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+        
+        tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        .barcode-cell, .name-cell {
+            white-space: normal !important;
+            word-wrap: break-word;
+            max-width: 120px;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+            justify-content: flex-start;
+            flex-wrap: nowrap;
+            white-space: nowrap;
+        }
+        
+        .action-btn {
+            padding: 6px 8px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+        }
+        
+        .btn-increase {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-decrease {
+            background: #ffc107;
+            color: black;
+        }
+        
+        .btn-remove {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-edit-item {
+            background: #6ec1e4;
+            color: white;
+        }
+        
+        .summary {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+            padding: 12px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            font-weight: 500;
+            font-size: 1rem;
+        }
+        
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 12px;
+            text-align: center;
+            display: none;
+        }
+        
+        .status {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .days {
+            font-size: 1.2rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .expired {
+            color: #e74c3c;
+        }
+        
+        .tomorrow {
+            color: #f39c12;
+        }
+        
+        .future {
+            color: #27ae60;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 15px;
+            background: #28a745;
+            color: white;
+            border-radius: 5px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            display: none;
+            z-index: 1000;
+            font-size: 1rem;
+            transition: opacity 0.3s ease;
+        }
+        
+        .date-status {
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+        
+        .date-expired {
+            background-color: #ffeaea;
+            color: #e74c3c;
+        }
+        
+        .date-tomorrow {
+            background-color: #fff8e1;
+            color: #f39c12;
+        }
+        
+        .date-future {
+            background-color: #e8f5e9;
+            color: #27ae60;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 20px;
+            color: #6c757d;
+            font-style: italic;
+            font-size: 1rem;
+        }
+        
+        .edit-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 1001;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .edit-modal-content {
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        
+        .edit-modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .search-container {
+            margin-bottom: 15px;
+            display: flex;
+            gap: 10px;
+            position: relative;
+        }
+        
+        .search-container input {
+            flex: 1;
+            padding: 12px 15px 12px 40px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+        
+        .search-container button {
+            padding: 12px 15px;
+            background: #4b6cb7;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        
+        .search-container #searchIcon {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #666;
+        }
+        
+        .search-container #searchCameraBtn {
+            position: absolute;
+            right: 80px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            color: #28a745;
+            border: 2px solid #28a745;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 5px;
+            width: 35px;
+            height: 35px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .search-container #searchButton {
+            display: block;
+            width: 60px;
+        }
+        
+        .sort-options {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+            position: relative;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+        
+        .manual-input-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .manual-input-container input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+        
+        .manual-input-container button {
+            padding: 12px 15px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        
+        .error-message {
+            color: #dc3545;
+            font-size: 0.85rem;
+            margin-top: 5px;
+            display: none;
+        }
+        
+        .permission-help {
+            margin-top: 15px;
+            padding: 15px;
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 5px;
+            color: #856404;
+        }
+        
+        .permission-help h4 {
+            margin-bottom: 10px;
+        }
+        
+        .permission-help ul {
+            padding-left: 20px;
+        }
+        
+        .permission-help li {
+            margin-bottom: 5px;
+        }
+        
+        .sync-result {
+            padding: 10px 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .sync-success {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+            border: 1px solid #c8e6c9;
+        }
+        
+        .sync-error {
+            background-color: #ffebee;
+            color: #c62828;
+            border: 1px solid #ffcdd2;
+        }
+        
+        .sync-warning {
+            background-color: #fff8e1;
+            color: #f57f17;
+            border: 1px solid #ffecb3;
+        }
+        
+        .sync-info {
+            background-color: #e3f2fd;
+            color: #1565c0;
+            border: 1px solid #bbdefb;
+        }
+        
+        .token-input-container {
+            position: relative;
+            margin-bottom: 15px;
+        }
+        
+        .token-input {
+            padding-right: 40px;
+        }
+        
+        .toggle-token-visibility {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: #666;
+            cursor: pointer;
+        }
+        
+        .gist-info {
+            background: #f8f9fa;
+            padding: 10px 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-size: 0.9rem;
+            word-break: break-all;
+        }
+        
+        .last-sync {
+            font-size: 0.85rem;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .search-scan-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 2000;
+            display: none;
+            flex-direction: column;
+        }
+        
+        .search-scan-header {
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: rgba(0, 0, 0, 0.5);
+            color: white;
+        }
+        
+        .search-scan-content {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+        
+        .search-scan-footer {
+            padding: 15px;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+        }
+        
+        /* 掃描狀態指示器樣式 */
+        .scan-status {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 1rem;
+            z-index: 15;
+        }
+        
+        /* 移除同步加載指示器樣式 */
+        
+        @media (max-width: 480px) {
+            header h1 {
+                font-size: 1.4rem;
+            }
+            
+            .tab {
+                padding: 12px 5px;
+                font-size: 0.9rem;
+            }
+            
+            .scan-area {
+                height: 45vh;
+            }
+            
+            .scan-frame {
+                width: 220px;
+                height: 220px;
+            }
+            
+            .btn {
+                padding: 10px 12px;
+                font-size: 0.9rem;
+            }
+            
+            table {
+                font-size: 0.85rem;
+            }
+            
+            th, td {
+                padding: 8px 4px;
+            }
+            
+            .action-btn {
+                padding: 5px 7px;
+                font-size: 0.75rem;
+            }
+            
+            .summary {
+                font-size: 0.9rem;
+                flex-direction: column;
+                gap: 5px;
+            }
+            
+            .search-container #searchCameraBtn {
+                right: 70px;
+                width: 30px;
+                height: 30px;
+            }
+            
+            .search-container #searchButton {
+                width: 50px;
+                padding: 12px 5px;
+                font-size: 0.9rem;
+            }
+            
+            .status {
+                font-size: 1.3rem;
+            }
+            
+            .days {
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-boxes"></i> 手機相機版庫存系統</h1>
+        </header>
+        
+        <div class="tabs">
+            <div class="tab active" data-tab="inventory">庫存管理</div>
+            <div class="tab" data-tab="date-check">日期檢查</div>
+            <div class="tab" data-tab="sync">數據同步</div>
+        </div>
+        
+        <!-- 庫存管理頁面 -->
+        <div class="tab-content active" id="inventory-tab">
+            <div class="card">
+                <h2 class="card-title"><i class="fas fa-camera"></i> 產品掃描</h2>
+                
+                <div class="mode-selector">
+                    <button class="mode-btn active" id="addModeBtn">增加庫存</button>
+                    <button class="mode-btn" id="subtractModeBtn">減少庫存</button>
+                </div>
+                
+                <div class="scan-area">
+                    <div id="video-container">
+                        <video id="camera-video" autoplay="" playsinline=""></video>
+                        <canvas id="camera-canvas"></canvas>
+                        
+                        <!-- 只保留二維條碼掃描框 -->
+                        <div class="scan-frame" id="qrScanFrame"></div>
+                    </div>
+                    
+                    <div class="scan-overlay" id="scan-overlay">
+                        <div class="scan-guide">點擊"啟動相機"開始掃描二維條碼</div>
+                        <button class="btn btn-success" id="start-camera">
+                            啟動相機
+                        </button>
+                        <div class="error-message" id="camera-error"></div>
+                    </div>
+                </div>
+                
+                <div class="permission-help" id="permission-help" style="display: none;">
+                    <h4>相機權限問題解決方法：</h4>
+                    <ul>
+                        <li>確認瀏覽器允許使用相機權限</li>
+                        <li>檢查網站是否在HTTPS環境下運行</li>
+                        <li>嘗試刷新頁面並再次授權</li>
+                        <li>如果問題持續，請使用手動輸入功能</li>
+                    </ul>
+                </div>
+                
+                <!-- 手動輸入區域 -->
+                <div class="manual-input-container">
+                    <input type="text" id="manualInput" placeholder="輸入條碼//產品名稱//日期 (YYYYMMDD)">
+                    <button id="manualAddBtn" class="btn-success"><i class="fas fa-plus"></i> 添加產品</button>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2 class="card-title"><i class="fas fa-clipboard-list"></i> 庫存清單</h2>
+                
+                <div class="search-container">
+                    <i class="fas fa-search" id="searchIcon"></i>
+                    <input type="text" id="searchInput" placeholder="搜尋條碼或產品名稱...">
+                    <button id="searchButton"><i class="fas fa-search"></i> 搜尋</button>
+                    <button id="searchCameraBtn"><i class="fas fa-camera"></i></button>
+                </div>
+                
+                <div class="sort-options">
+                    <button class="btn btn-primary" id="sortByName"><i class="fas fa-sort-alpha-down"></i> 依名稱排序</button>
+                    <button class="btn btn-primary" id="sortByBarcode"><i class="fas fa-barcode"></i> 依條碼排序</button>
+                </div>
+                
+                <div class="table-responsive">
+                    <table id="inventoryTable">
+                        <thead>
+                            <tr>
+                                <th>條碼</th>
+                                <th>產品名稱</th>
+                                <th>數量</th>
+                                <th>日期</th>
+                                <th>剩餘日期</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- 數據將由JavaScript動態生成 -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="summary">
+                    <div>總產品種類: <span id="totalProducts">0</span></div>
+                    <div>總庫存數量: <span id="totalQuantity">0</span></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 日期檢查頁面 -->
+        <div class="tab-content" id="date-check-tab">
+            <div class="card">
+                <h2 class="card-title"><i class="fas fa-camera"></i> 日期掃描</h2>
+                
+                <div class="scan-area">
+                    <div id="video-container-date">
+                        <video id="camera-video-date" autoplay="" playsinline=""></video>
+                        <canvas id="camera-canvas-date"></canvas>
+                        
+                        <!-- 只保留二維條碼掃描框 -->
+                        <div class="scan-frame" id="dateQrScanFrame"></div>
+                    </div>
+                    
+                    <div class="scan-overlay" id="scan-overlay-date">
+                        <div class="scan-guide">點擊"啟動相機"開始掃描二維條碼</div>
+                        <button class="btn btn-success" id="start-camera-date">
+                            啟動相機
+                        </button>
+                        <div class="error-message" id="camera-error-date"></div>
+                    </div>
+                </div>
+                
+                <div class="permission-help" id="permission-help-date" style="display: none;">
+                    <h4>相機權限問題解決方法：</h4>
+                    <ul>
+                        <li>確認瀏覽器允許使用相機權限</li>
+                        <li>檢查網站是否在HTTPS環境下運行</li>
+                        <li>嘗試刷新頁面並再次授權</li>
+                        <li>如果問題持續，請使用手動輸入功能</li>
+                    </ul>
+                </div>
+                
+                <div class="result" id="result">
+                    <div class="status" id="status-text"></div>
+                    <div class="days" id="days-text"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 數據同步頁面 -->
+        <div class="tab-content" id="sync-tab">
+            <div class="card">
+                <h2 class="card-title"><i class="fas fa-cloud-sync-alt"></i> GitHub Gist 數據同步</h2>
+                
+                <div class="sync-result sync-info" id="sync-intro">
+                    <i class="fas fa-info-circle"></i>
+                    <div>使用GitHub Gist在不同設備間同步庫存數據。首先需要創建GitHub個人訪問令牌。</div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="githubToken">GitHub個人訪問令牌</label>
+                    <div class="token-input-container">
+                        <input type="password" id="githubToken" class="form-control token-input" placeholder="輸入GitHub個人訪問令牌 (需要gist權限)">
+                        <button type="button" class="toggle-token-visibility" id="toggleTokenVisibility">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                    <div class="help-text">
+                        <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Inventory%20System%20Sync" target="_blank" id="createTokenLink">
+                            <i class="fas fa-external-link-alt"></i> 創建新的訪問令牌 (需要勾選gist權限)
+                        </a>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="gistDescription">Gist描述 (可選)</label>
+                    <input type="text" id="gistDescription" class="form-control" placeholder="庫存系統數據同步" value="庫存系統數據同步">
+                </div>
+                
+                <div class="gist-info" id="gistInfo" style="display: none;">
+                    <div><strong>Gist ID:</strong> <span id="gistId"></span></div>
+                    <div><strong>檔案名稱:</strong> <span id="gistFileName"></span></div>
+                    <div class="last-sync" id="lastSync"></div>
+                </div>
+                
+                <div class="btn-group">
+                    <button class="btn btn-success" id="uploadToGist">
+                        <i class="fas fa-cloud-upload-alt"></i> 上傳到Gist
+                    </button>
+                    <button class="btn btn-primary" id="downloadFromGist">
+                        <i class="fas fa-cloud-download-alt"></i> 從Gist下載
+                    </button>
+                    <button class="btn btn-info" id="checkGist">
+                        <i class="fas fa-sync"></i> 檢查同步狀態
+                    </button>
+                </div>
+                
+                <div id="syncResult"></div>
+            </div>
+            
+            <div class="card">
+                <h2 class="card-title"><i class="fas fa-question-circle"></i> 使用說明</h2>
+                
+                <div class="permission-help">
+                    <h4>如何設置GitHub個人訪問令牌：</h4>
+                    <ol>
+                        <li>訪問 <a href="https://github.com/settings/tokens" target="_blank">GitHub Token設置頁面</a></li>
+                        <li>點擊"Generate new token"</li>
+                        <li>為令牌添加描述，例如"庫存系統同步"</li>
+                        <li>勾選"gist"權限範圍</li>
+                        <li>點擊"Generate token"生成令牌</li>
+                        <li>複製生成的令牌並粘貼到上面的輸入框中</li>
+                    </ol>
+                    
+                    <h4>同步功能說明：</h4>
+                    <ul>
+                        <li><strong>自動同步:</strong> 產品變動5秒後若沒有更動會自動上傳，若有更動則延遲處理</li>
+                        <li><strong>上傳到Gist</strong>: 手動將當前庫存數據上傳到GitHub Gist</li>
+                        <li><strong>從Gist下載</strong>: 手動從GitHub Gist下載最新庫存數據</li>
+                        <li><strong>檢查同步狀態</strong>: 檢查Gist中的數據狀態</li>
+                    </ul>
+                    
+                    <p class="sync-warning" style="padding: 10px; margin-top: 10px;">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        注意：請妥善保管您的GitHub令牌，不要與他人分享。同步功能需要網絡連接。
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 搜索掃描容器 -->
+    <div class="search-scan-container" id="searchScanContainer">
+        <div class="search-scan-header">
+            <h2><i class="fas fa-search"></i> 掃描搜索</h2>
+            <button class="btn btn-danger" id="closeSearchScan">
+                <i class="fas fa-times"></i> 關閉
+            </button>
+        </div>
+        
+        <div class="search-scan-content">
+            <div id="search-video-container">
+                <video id="search-camera-video" autoplay="" playsinline=""></video>
+                <canvas id="search-camera-canvas"></canvas>
+                
+                <!-- 只保留二維條碼掃描框 -->
+                <div class="scan-frame" id="searchQrFrame"></div>
+            </div>
+            
+            <div class="scan-overlay" id="scan-overlay-search">
+                <div class="scan-guide">點擊"啟動相機"開始掃描二維條碼進行搜索</div>
+                <button class="btn btn-success" id="start-camera-search">
+                    啟動相機
+                </button>
+                <div class="error-message" id="camera-error-search"></div>
+            </div>
+            
+            <!-- 掃描狀態指示器樣式 -->
+            <div class="scan-status" id="searchScanStatus"></div>
+        </div>
+        <div class="search-scan-footer">
+            <div class="permission-help" id="permission-help-search" style="display: none;">
+                <h4>相機權限問題解決方法：</h4>
+                <ul>
+                    <li>確認瀏覽器允許使用相機權限</li>
+                    <li>檢查網站是否在HTTPS環境下運行</li>
+                    <li>嘗試刷新頁面並再次授權</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- 編輯模態框 -->
+    <div class="edit-modal" id="editModal">
+        <div class="edit-modal-content">
+            <h2 class="card-title"><i class="fas fa-edit"></i> 編輯產品</h2>
+            <div class="form-group">
+                <label for="editBarcode">條碼</label>
+                <input type="text" id="editBarcode" class="form-control">
+            </div>
+            <div class="form-group">
+                <label for="editName">產品名稱</label>
+                <input type="text" id="editName" class="form-control">
+            </div>
+            <div class="form-group">
+                <label for="editQuantity">數量</label>
+                <input type="number" id="editQuantity" class="form-control" min="0">
+            </div>
+            <div class="form-group">
+                <label for="editDate">日期 (YYYYMMDD)</label>
+                <input type="text" id="editDate" class="form-control">
+            </div>
+            <div class="edit-modal-buttons">
+                <button class="btn btn-danger" id="cancelEdit">取消</button>
+                <button class="btn btn-success" id="saveEdit">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右上角通知 -->
+    <div class="notification" id="notification">
+        操作成功！
+    </div>
+
+    <script>
+        // 初始化庫存數據
+        let inventory = JSON.parse(localStorage.getItem('inventory')) || [];
+        let currentEditIndex = -1;
+        let currentSortMethod = 'name';
+        let currentMode = 'add';
+        let currentScanMode = 'inventory'; // 跟蹤當前掃描模式
+        
+        // 同步功能相關變量
+        let gistId = localStorage.getItem('inventoryGistId') || '';
+        let lastSyncTime = localStorage.getItem('inventoryLastSync') || '';
+        let autoSyncEnabled = true; // 啟用自動同步功能
+        let isSyncing = false; // 標記是否正在同步
+        let syncTimeout = null; // 用於延遲同步的定時器
+        
+        // 單一攝像頭實例和相關變量
+        let cameraStream = null;
+        let cameraActive = false;
+        let scanInterval = null;
+        
+        // DOM元素
+        const tabs = document.querySelectorAll('.tab');
+        const tabContents = document.querySelectorAll('.tab-content');
+        const tableBody = document.querySelector('#inventoryTable tbody');
+        const totalProductsSpan = document.getElementById('totalProducts');
+        const totalQuantitySpan = document.getElementById('totalQuantity');
+        const notification = document.getElementById('notification');
+        const searchInput = document.getElementById('searchInput');
+        const searchButton = document.getElementById('searchButton');
+        const searchCameraBtn = document.getElementById('searchCameraBtn');
+        const sortByName = document.getElementById('sortByName');
+        const sortByBarcode = document.getElementById('sortByBarcode');
+        const addModeBtn = document.getElementById('addModeBtn');
+        const subtractModeBtn = document.getElementById('subtractModeBtn');
+        const manualInput = document.getElementById('manualInput');
+        const manualAddBtn = document.getElementById('manualAddBtn');
+        
+        // 通用攝像頭元素
+        const cameraVideo = document.getElementById('camera-video');
+        const cameraCanvas = document.getElementById('camera-canvas');
+        const startCameraBtn = document.getElementById('start-camera');
+        const scanOverlay = document.getElementById('scan-overlay');
+        const cameraError = document.getElementById('camera-error');
+        const permissionHelp = document.getElementById('permission-help');
+        const qrScanFrame = document.getElementById('qrScanFrame');
+        
+        // 日期檢查相關元素
+        const cameraVideoDate = document.getElementById('camera-video-date');
+        const cameraCanvasDate = document.getElementById('camera-canvas-date');
+        const startCameraDateBtn = document.getElementById('start-camera-date');
+        const scanOverlayDate = document.getElementById('scan-overlay-date');
+        const cameraErrorDate = document.getElementById('camera-error-date');
+        const permissionHelpDate = document.getElementById('permission-help-date');
+        const resultDiv = document.getElementById('result');
+        const statusText = document.getElementById('status-text');
+        const daysText = document.getElementById('days-text');
+        const dateQrScanFrame = document.getElementById('dateQrScanFrame');
+        
+        // 搜索掃描相關元素
+        const searchScanContainer = document.getElementById('searchScanContainer');
+        const searchCameraVideo = document.getElementById('search-camera-video');
+        const searchCameraCanvas = document.getElementById('search-camera-canvas');
+        const startCameraSearchBtn = document.getElementById('start-camera-search');
+        const scanOverlaySearch = document.getElementById('scan-overlay-search');
+        const cameraErrorSearch = document.getElementById('camera-error-search');
+        const permissionHelpSearch = document.getElementById('permission-help-search');
+        const closeSearchScanBtn = document.getElementById('closeSearchScan');
+        const searchScanStatus = document.getElementById('searchScanStatus');
+        const searchQrFrame = document.getElementById('searchQrFrame');
+        
+        // 編輯模態框元素
+        const editModal = document.getElementById('editModal');
+        const editBarcode = document.getElementById('editBarcode');
+        const editName = document.getElementById('editName');
+        const editQuantity = document.getElementById('editQuantity');
+        const editDate = document.getElementById('editDate');
+        const cancelEdit = document.getElementById('cancelEdit');
+        const saveEdit = document.getElementById('saveEdit');
+        
+        // 同步功能相關元素
+        const githubTokenInput = document.getElementById('githubToken');
+        const toggleTokenVisibilityBtn = document.getElementById('toggleTokenVisibility');
+        const gistDescriptionInput = document.getElementById('gistDescription');
+        const uploadToGistBtn = document.getElementById('uploadToGist');
+        const downloadFromGistBtn = document.getElementById('downloadFromGist');
+        const checkGistBtn = document.getElementById('checkGist');
+        const gistInfoDiv = document.getElementById('gistInfo');
+        const gistIdSpan = document.getElementById('gistId');
+        const gistFileNameSpan = document.getElementById('gistFileName');
+        const lastSyncSpan = document.getElementById('lastSync');
+        const syncResultDiv = document.getElementById('syncResult');
+        const createTokenLink = document.getElementById('createTokenLink');
+        
+        // 狀態變量
+        let lastScannedCode = '';
+        let lastProcessedTime = 0;
+        let resultTimeout = null;
+        
+        // 初始化Canvas上下文变量
+        let ctx, ctxDate, ctxSearch;
+        
+        // 二維條碼掃描變量
+        let barcodeDetectionCount = 0; // 連續檢測計數器，提高檢測可靠性
+        let requiredDetectionCount = 2; // 降低連續檢測次數要求，提高響應速度
+        let lastBarcodeTimestamp = 0;
+        const barcodeDebounceTime = 1000; // 1秒防抖，避免重複處理
+        
+        // =========================
+        // 通用功能
+        // =========================
+        
+        // 顯示同步提示（使用右上角通知）
+        function showSyncMessage(message) {
+            notification.textContent = message;
+            notification.style.background = '#17a2b8'; // 信息藍色
+            notification.style.display = 'block';
+        }
+        
+        // 清除所有訊息
+        function clearAllMessages() {
+            // 清除結果訊息
+            resultDiv.style.display = 'none';
+            
+            // 清除計時器
+            if (resultTimeout) {
+                clearTimeout(resultTimeout);
+                resultTimeout = null;
+            }
+        }
+        
+        // 顯示通知
+        function showNotification(message, isSuccess = true) {
+            // 如果正在同步，不顯示通知
+            if (isSyncing) return;
+            
+            notification.textContent = message;
+            notification.style.background = isSuccess ? '#28a745' : '#dc3545';
+            notification.style.display = 'block';
+            
+            setTimeout(() => {
+                notification.style.display = 'none';
+            }, 3000);
+        }
+        
+        // 保存庫存數據並設置延遲同步到Gist
+        function saveInventory() {
+            localStorage.setItem('inventory', JSON.stringify(inventory));
+            
+            // 清除現有的同步定時器
+            if (syncTimeout) {
+                clearTimeout(syncTimeout);
+            }
+            
+            // 設置新的5秒延遲同步
+            syncTimeout = setTimeout(() => {
+                // 產品變動5秒後若沒有更動，執行同步
+                if (autoSyncEnabled && gistId && githubTokenInput.value.trim()) {
+                    autoSyncToGist();
+                }
+            }, 5000); // 5秒延遲
+        }
+        
+        // 自動同步到Gist的包裝函數 - 先上傳再下載
+        async function autoSyncToGist() {
+            // 如果正在同步，則跳過
+            if (isSyncing) return;
+            
+            try {
+                showSyncMessage('正在同步數據...');
+                isSyncing = true;
+                
+                // 先上傳本地更改
+                const uploadSuccess = await uploadToGist(true);
+                
+                // 如果上傳成功，再下載最新數據
+                if (uploadSuccess) {
+                    showSyncMessage('正在下載最新數據...');
+                    await downloadFromGist(true);
+                }
+                
+                // 更新最後同步時間顯示
+                if (lastSyncTime) {
+                    const syncDate = new Date(lastSyncTime);
+                    lastSyncSpan.textContent = `最後同步: ${syncDate.toLocaleString()}`;
+                }
+                
+                showNotification('數據已自動同步');
+            } catch (error) {
+                console.error('自動同步失敗:', error);
+                showNotification(`同步失敗: ${error.message}`, false);
+            } finally {
+                isSyncing = false;
+            }
+        }
+        
+        // 頁面加載時的自動同步 - 先下載再上傳
+        async function initialAutoSync() {
+            // 如果正在同步，則跳過
+            if (isSyncing) return;
+            
+            try {
+                // 檢查是否有配置
+                if (!gistId || !githubTokenInput.value.trim()) {
+                    return; // 沒有配置則不進行自動同步
+                }
+                
+                showSyncMessage('正在同步最新數據...');
+                isSyncing = true;
+                
+                // 先下載最新數據
+                await downloadFromGist(true);
+                
+                // 再上傳本地數據
+                showSyncMessage('正在上傳本地數據...');
+                await uploadToGist(true);
+                
+                // 更新最後同步時間顯示
+                if (lastSyncTime) {
+                    const syncDate = new Date(lastSyncTime);
+                    lastSyncSpan.textContent = `最後同步: ${syncDate.toLocaleString()}`;
+                }
+                
+                showNotification('初始同步完成');
+            } catch (error) {
+                console.error('初始同步失敗:', error);
+                showNotification(`初始同步失敗: ${error.message}`, false);
+            } finally {
+                isSyncing = false;
+            }
+        }
+        
+        // 關閉攝像頭
+        function stopCamera() {
+            if (cameraActive && cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+                cameraActive = false;
+                
+                // 清除掃描間隔
+                if (scanInterval) {
+                    clearInterval(scanInterval);
+                    scanInterval = null;
+                }
+                
+                // 重置所有視頻元素
+                cameraVideo.srcObject = null;
+                cameraVideoDate.srcObject = null;
+                searchCameraVideo.srcObject = null;
+                
+                // 顯示所有疊加層
+                scanOverlay.style.display = 'flex';
+                scanOverlayDate.style.display = 'flex';
+                scanOverlaySearch.style.display = 'flex';
+                
+                barcodeDetectionCount = 0;
+                
+                // 清除搜索狀態文字
+                if (currentScanMode === 'search') {
+                    searchScanStatus.textContent = '';
+                }
+            }
+        }
+        
+        // 初始化單一攝像頭
+        async function initCamera(mode) {
+            // 如果攝像頭已啟動，先停止
+            if (cameraActive) {
+                stopCamera();
+            }
+            
+            currentScanMode = mode;
+            let startBtn, overlay, errorEl, permissionHelpEl, videoEl, canvasEl;
+            
+            // 重置Canvas上下文
+            ctx = null;
+            ctxDate = null;
+            ctxSearch = null;
+            
+            // 根據模式設置相應的UI元素並初始化Canvas上下文
+            switch(mode) {
+                case 'inventory':
+                    startBtn = startCameraBtn;
+                    overlay = scanOverlay;
+                    errorEl = cameraError;
+                    permissionHelpEl = permissionHelp;
+                    videoEl = cameraVideo;
+                    canvasEl = cameraCanvas;
+                    // 初始化Canvas上下文並設置willReadFrequently
+                    ctx = canvasEl.getContext('2d', { willReadFrequently: true });
+                    break;
+                case 'date':
+                    startBtn = startCameraDateBtn;
+                    overlay = scanOverlayDate;
+                    errorEl = cameraErrorDate;
+                    permissionHelpEl = permissionHelpDate;
+                    videoEl = cameraVideoDate;
+                    canvasEl = cameraCanvasDate;
+                    // 初始化Canvas上下文並設置willReadFrequently
+                    ctxDate = canvasEl.getContext('2d', { willReadFrequently: true });
+                    break;
+                case 'search':
+                    startBtn = startCameraSearchBtn;
+                    overlay = scanOverlaySearch;
+                    errorEl = cameraErrorSearch;
+                    permissionHelpEl = permissionHelpSearch;
+                    videoEl = searchCameraVideo;
+                    canvasEl = searchCameraCanvas;
+                    // 初始化Canvas上下文並設置willReadFrequently
+                    ctxSearch = canvasEl.getContext('2d', { willReadFrequently: true });
+                    searchScanStatus.textContent = ''; // 清空狀態文字
+                    break;
+                default:
+                    return;
+            }
+            
+            // 驗證Canvas上下文是否成功獲取
+            const currentCtx = mode === 'inventory' ? ctx : 
+                             mode === 'date' ? ctxDate : 
+                             ctxSearch;
+                             
+            if (!currentCtx) {
+                console.error(`無法初始化${mode}模式的Canvas上下文`);
+                errorEl.textContent = '掃描器初始化失敗: 無法訪問Canvas上下文';
+                errorEl.style.display = 'block';
+                permissionHelpEl.style.display = 'block';
+                startBtn.disabled = false;
+                return;
+            }
+            
+            try {
+                startBtn.disabled = true;
+                errorEl.style.display = 'none';
+                permissionHelpEl.style.display = 'none';
+                
+                // 請求攝像頭權限
+                cameraStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        facingMode: 'environment', // 優先使用後置攝像頭
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    } 
+                });
+                
+                // 將攝像頭流分配給當前模式的視頻元素
+                videoEl.srcObject = cameraStream;
+                overlay.style.display = 'none';
+                cameraActive = true;
+                
+                // 顯示相應的狀態信息
+                if (mode === 'search') {
+                    searchScanStatus.textContent = '正在掃描二維條碼...';
+                }
+                
+                // 只使用jsQR進行二維條碼掃描
+                startQRScan(canvasEl, videoEl, currentCtx, mode);
+                
+            } catch (error) {
+                console.error('相機錯誤:', error);
+                errorEl.textContent = `無法啟動相機: ${error.message}`;
+                errorEl.style.display = 'block';
+                permissionHelpEl.style.display = 'block';
+                
+                if (error.name === 'NotAllowedError') {
+                    errorEl.textContent = '相機權限已被拒絕，請在瀏覽器設置中允許相機權限';
+                } else if (error.name === 'NotFoundError') {
+                    errorEl.textContent = '未找到可用的相機';
+                } else if (error.name === 'AbortError') {
+                    errorEl.textContent = '相機啟動超時，請檢查設備連接';
+                }
+                
+                if (mode === 'search') {
+                    searchScanStatus.textContent = '啟動失敗';
+                }
+            } finally {
+                startBtn.disabled = false;
+            }
+        }
+        
+        // 啟動二維碼掃描 (使用jsQR)
+        function startQRScan(canvasEl, videoEl, ctx, mode) {
+            // 清除可能存在的掃描間隔
+            if (scanInterval) {
+                clearInterval(scanInterval);
+            }
+            
+            // 驗證Canvas元素和上下文是否有效
+            if (!canvasEl || !ctx) {
+                console.error('Canvas元素或上下文未定義，無法啟動二維碼掃描');
+                showNotification('掃描器初始化失敗，Canvas上下文錯誤', false);
+                
+                // 顯示對應模式的錯誤信息
+                if (mode === 'inventory') {
+                    cameraError.textContent = '掃描器初始化失敗，Canvas上下文錯誤';
+                    cameraError.style.display = 'block';
+                } else if (mode === 'date') {
+                    cameraErrorDate.textContent = '掃描器初始化失敗，Canvas上下文錯誤';
+                    cameraErrorDate.style.display = 'block';
+                } else if (mode === 'search') {
+                    cameraErrorSearch.textContent = '掃描器初始化失敗，Canvas上下文錯誤';
+                    cameraErrorSearch.style.display = 'block';
+                }
+                
+                // 停止相機
+                stopCamera();
+                return;
+            }
+            
+            // 啟動二維碼掃描循環
+            scanInterval = setInterval(() => {
+                try {
+                    // 確保視頻已準備好且上下文有效
+                    if (cameraActive && videoEl && videoEl.readyState === videoEl.HAVE_ENOUGH_DATA && ctx) {
+                        // 設置Canvas尺寸匹配視頻
+                        canvasEl.width = videoEl.videoWidth;
+                        canvasEl.height = videoEl.videoHeight;
+                        
+                        // 繪製視頻幀到Canvas
+                        ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
+                        
+                        // 讀取圖像數據並識別二維碼
+                        const imageData = ctx.getImageData(0, 0, canvasEl.width, canvasEl.height);
+                        const qrCode = jsQR(imageData.data, imageData.width, imageData.height);
+                        
+                        if (qrCode) {
+                            const now = Date.now();
+                            // 防抖處理
+                            if (now - lastBarcodeTimestamp > barcodeDebounceTime) {
+                                lastBarcodeTimestamp = now;
+                                processScannedCode(qrCode.data);
+                                
+                                // 顯示檢測到的條碼
+                                if (mode === 'search') {
+                                    searchScanStatus.textContent = `已檢測到: ${qrCode.data}`;
+                                }
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.error('二維碼掃描過程出錯:', error);
+                    // 僅在首次出錯時顯示通知，避免頻繁提示
+                    if (!window.qrScanErrorNotified) {
+                        showNotification('二維碼掃描過程中出現錯誤', false);
+                        window.qrScanErrorNotified = true;
+                        
+                        // 5秒後重置錯誤通知狀態
+                        setTimeout(() => {
+                            window.qrScanErrorNotified = false;
+                        }, 5000);
+                    }
+                }
+            }, 200);
+        }
+        
+        // 處理掃描到的條碼
+        function processScannedCode(data) {
+            const currentTime = new Date().getTime();
+            
+            // 使用連續檢測計數器提高可靠性
+            if (data === lastScannedCode) {
+                barcodeDetectionCount++;
+                if (barcodeDetectionCount >= requiredDetectionCount) {
+                    // 達到所需檢測次數，處理條碼
+                    lastProcessedTime = currentTime;
+                    
+                    // 根據當前模式處理條碼
+                    switch(currentScanMode) {
+                        case 'inventory':
+                            processProduct(data);
+                            break;
+                        case 'date':
+                            if (/^\d{8}$/.test(data)) {
+                                processDate(data);
+                            }
+                            break;
+                        case 'search':
+                            processSearchCode(data);
+                            break;
+                    }
+                    
+                    barcodeDetectionCount = 0; // 重置計數器
+                }
+            } else {
+                // 新的條碼，重置計數器
+                lastScannedCode = data;
+                barcodeDetectionCount = 1;
+            }
+        }
+        
+        // =========================
+        // 庫存管理功能
+        // =========================
+        
+        // 驗證條碼格式（允許英數字、-、%和/）
+        function validateBarcode(barcode) {
+            return /^[a-zA-Z0-9\-%\/]*$/.test(barcode);
+        }
+        
+        // 排序庫存
+        function sortInventory(data, method) {
+            const sortedData = [...data];
+            
+            switch(method) {
+                case 'name':
+                    sortedData.sort((a, b) => {
+                        const nameA = a.name || '';
+                        const nameB = b.name || '';
+                        return nameA.localeCompare(nameB, 'zh-TW');
+                    });
+                    break;
+                    
+                case 'barcode':
+                    sortedData.sort((a, b) => {
+                        const barcodeA = a.barcode || '';
+                        const barcodeB = b.barcode || '';
+                        return barcodeA.localeCompare(barcodeB);
+                    });
+                    break;
+                    
+                default:
+                    sortedData.sort((a, b) => {
+                        const nameA = a.name || '';
+                        const nameB = b.name || '';
+                        return nameA.localeCompare(nameB, 'zh-TW');
+                    });
+            }
+            
+            return sortedData;
+        }
+        
+        // 渲染表格
+        function renderTable(filteredInventory = null) {
+            let dataToRender = filteredInventory || inventory;
+            
+            // 根據當前排序方法排序
+            dataToRender = sortInventory(dataToRender, currentSortMethod);
+            
+            tableBody.innerHTML = '';
+            let totalQuantity = 0;
+            
+            if (dataToRender.length === 0) {
+                const row = document.createElement('tr');
+                row.innerHTML = `<td colspan="6" class="empty-state">暫無庫存數據</td>`;
+                tableBody.appendChild(row);
+            } else {
+                dataToRender.forEach((item, index) => {
+                    const actualIndex = inventory.findIndex(i => i.barcode === item.barcode && i.date === item.date);
+                    const dateStatus = item.date ? getDateStatus(item.date) : { status: '', class: '' };
+                    
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="barcode-cell">${item.barcode}</td>
+                        <td class="name-cell">${item.name || '<span style="color: #6c757d; font-style: italic;">未命名產品</span>'}</td>
+                        <td>${item.quantity}</td>
+                        <td>${item.date || ''}</td>
+                        <td>${dateStatus.status ? `<span class="date-status ${dateStatus.class}">${dateStatus.status}</span>` : ''}</td>
+                        <td>
+                            <div class="action-buttons">
+                                <button class="action-btn btn-increase" data-index="${actualIndex}">+1</button>
+                                <button class="action-btn btn-decrease" data-index="${actualIndex}">-1</button>
+                                <button class="action-btn btn-edit-item" data-index="${actualIndex}">修改</button>
+                                <button class="action-btn btn-remove" data-index="${actualIndex}">刪除</button>
+                            </div>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                    totalQuantity += item.quantity;
+                });
+            }
+            
+            totalProductsSpan.textContent = dataToRender.length;
+            totalQuantitySpan.textContent = totalQuantity;
+            
+            // 添加事件監聽器
+            document.querySelectorAll('.btn-increase').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const index = this.getAttribute('data-index');
+                    increaseQuantity(index);
+                });
+            });
+            
+            document.querySelectorAll('.btn-decrease').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const index = this.getAttribute('data-index');
+                    decreaseQuantity(index);
+                });
+            });
+            
+            document.querySelectorAll('.btn-remove').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const index = this.getAttribute('data-index');
+                    removeItem(index);
+                });
+            });
+            
+            document.querySelectorAll('.btn-edit-item').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const index = this.getAttribute('data-index');
+                    openEditModal(index);
+                });
+            });
+        }
+        
+        // 搜索功能
+        function searchInventory(searchTerm = null) {
+            // 如果提供了搜索詞，使用它；否則使用輸入框中的值
+            const term = searchTerm !== null ? searchTerm : searchInput.value.trim().toLowerCase();
+            
+            if (!term) {
+                renderTable();
+                return;
+            }
+            
+            const filtered = inventory.filter(item => 
+                item.barcode.toLowerCase().includes(term) || 
+                (item.name && item.name.toLowerCase().includes(term))
+            );
+            
+            renderTable(filtered);
+            
+            // 搜索完成後清空搜索輸入框
+            searchInput.value = '';
+        }
+        
+        // 處理搜索條碼
+        function processSearchCode(data) {
+            // 提取條碼部分（如果包含//分隔符）
+            const barcode = data.includes('//') ? data.split('//')[0] : data;
+            
+            // 不將條碼填入搜索框，直接執行搜索
+            searchInventory(barcode);
+            
+            // 關閉相機和外框，關閉搜索掃描界面
+            stopCamera();
+            searchScanContainer.style.display = 'none';
+            
+            showNotification(`已找到條碼: ${barcode}`);
+            
+            // 跳轉到搜索結果所在位置
+            const firstResultRow = tableBody.querySelector('tr');
+            if (firstResultRow) {
+                firstResultRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                firstResultRow.style.backgroundColor = '#e3f2fd';
+                setTimeout(() => {
+                    firstResultRow.style.backgroundColor = '';
+                }, 2000);
+            }
+        }
+        
+        // 打開編輯模態框
+        function openEditModal(index) {
+            currentEditIndex = index;
+            const item = inventory[index];
+            
+            editBarcode.value = item.barcode;
+            editName.value = item.name || '';
+            editQuantity.value = item.quantity;
+            editDate.value = item.date || '';
+            
+            editModal.style.display = 'flex';
+        }
+        
+        // 關閉編輯模態框
+        function closeEditModal() {
+            editModal.style.display = 'none';
+            currentEditIndex = -1;
+        }
+        
+        // 保存編輯
+        function saveEditItem() {
+            const barcode = editBarcode.value.trim();
+            const name = editName.value.trim();
+            const quantity = parseInt(editQuantity.value);
+            const date = editDate.value.trim();
+            
+            if (!barcode) {
+                showNotification('請輸入條碼', false);
+                return;
+            }
+            
+            if (!validateBarcode(barcode)) {
+                showNotification('條碼只能包含英文字母、數字、-、%和/', false);
+                return;
+            }
+            
+            if (isNaN(quantity) || quantity < 0) {
+                showNotification('請輸入有效的數量', false);
+                return;
+            }
+            
+            const existingIndex = inventory.findIndex(item => item.barcode === barcode && item.date === date);
+            if (existingIndex >= 0 && existingIndex !== currentEditIndex) {
+                showNotification('相同條碼和日期的產品已存在', false);
+                return;
+            }
+            
+            inventory[currentEditIndex] = {
+                barcode: barcode,
+                name: name,
+                quantity: quantity,
+                date: date || null
+            };
+            
+            saveInventory(); // 保存時會設置延遲同步
+            renderTable();
+            closeEditModal();
+            showNotification('產品信息已更新');
+        }
+        
+        // 增加數量
+        function increaseQuantity(index) {
+            inventory[index].quantity += 1;
+            saveInventory(); // 保存時會設置延遲同步
+            renderTable();
+            showNotification('已增加產品數量');
+        }
+        
+        // 減少數量
+        function decreaseQuantity(index) {
+            if (inventory[index].quantity > 1) {
+                inventory[index].quantity -= 1;
+                saveInventory(); // 保存時會設置延遲同步
+                renderTable();
+                showNotification('已減少產品數量');
+            } else {
+                if (confirm('數量將變為0，是否要刪除此產品?')) {
+                    removeItem(index);
+                }
+            }
+        }
+        
+        // 移除項目
+        function removeItem(index) {
+            inventory.splice(index, 1);
+            saveInventory(); // 保存時會設置延遲同步
+            renderTable();
+            showNotification('已刪除產品');
+        }
+        
+        // URL編碼轉中文
+        function decodeURLToChinese(urlEncoded) {
+            try {
+                return decodeURIComponent(urlEncoded);
+            } catch (e) {
+                console.error('URL解碼錯誤:', e);
+                return urlEncoded;
+            }
+        }
+        
+        // 處理條碼中的URL編碼
+        function processBarcodeForURL(barcode) {
+            // 檢查是否是"條碼//產品名稱//"或"條碼//產品名稱"格式
+            const parts = barcode.split('//');
+            if (parts.length === 2 || (parts.length === 3 && parts[2] === '')) {
+                // 這兩種格式和只輸入條碼處理方式相同，不提取日期
+                return {
+                    barcode: parts[0],
+                    name: decodeURLToChinese(parts[1]),
+                    date: null // 不使用日期，按條碼查找最快到期的
+                };
+            } else if (parts.length >= 3 && parts[2] !== '') {
+                // 完整格式"條碼//產品名稱//日期"
+                return {
+                    barcode: parts[0],
+                    name: decodeURLToChinese(parts[1]),
+                    date: parts[2]
+                };
+            }
+            return null;
+        }
+        
+        // 添加或減少產品
+        function processProduct(barcode) {
+            const processedBarcode = processBarcodeForURL(barcode);
+            let name = '';
+            let date = '';
+            let treatAsSimpleBarcode = false;
+            
+            if (processedBarcode) {
+                barcode = processedBarcode.barcode;
+                name = processedBarcode.name;
+                date = processedBarcode.date;
+                
+                // 如果是"條碼//產品名稱//"或"條碼//產品名稱"格式，標記為簡單條碼處理
+                treatAsSimpleBarcode = processedBarcode.date === null;
+            }
+            
+            // 查找現有產品中最快到期的
+            const existingProducts = inventory.filter(item => item.barcode === barcode);
+            
+            if (existingProducts.length > 0) {
+                let earliestExpiringProduct = null;
+                let earliestDiff = Infinity;
+                
+                const unexpiredProducts = [];
+                const expiredProducts = [];
+                
+                existingProducts.forEach(product => {
+                    if (product.date) {
+                        const dateStatus = getDateStatus(product.date);
+                        if (dateStatus.class === 'date-expired') {
+                            expiredProducts.push(product);
+                        } else {
+                            unexpiredProducts.push(product);
+                        }
+                    } else {
+                        unexpiredProducts.push(product);
+                    }
+                });
+                
+                if (unexpiredProducts.length > 0) {
+                    unexpiredProducts.forEach(product => {
+                        if (product.date) {
+                            const dateStatus = getDateStatus(product.date);
+                            const match = dateStatus.status.match(/剩餘 (\d+) 天/);
+                            if (match) {
+                                const days = parseInt(match[1]);
+                                if (days < earliestDiff) {
+                                    earliestExpiringProduct = product;
+                                    earliestDiff = days;
+                                }
+                            } else if (dateStatus.class === 'date-tomorrow') {
+                                if (earliestDiff > 0) {
+                                    earliestExpiringProduct = product;
+                                    earliestDiff = 0;
+                                }
+                            }
+                        } else {
+                            if (earliestExpiringProduct === null) {
+                                earliestExpiringProduct = product;
+                            }
+                        }
+                    });
+                } else if (expiredProducts.length > 0) {
+                    earliestExpiringProduct = expiredProducts[0];
+                }
+                
+                if (earliestExpiringProduct) {
+                    // 更新找到的產品
+                    const existingIndex = inventory.findIndex(item => 
+                        item.barcode === earliestExpiringProduct.barcode && 
+                        item.date === earliestExpiringProduct.date
+                    );
+                    
+                    if (existingIndex >= 0) {
+                        if (currentMode === 'add') {
+                            inventory[existingIndex].quantity += 1;
+                            showNotification(`已增加${earliestExpiringProduct.name || '產品'}數量`);
+                        } else {
+                            if (inventory[existingIndex].quantity > 0) {
+                                inventory[existingIndex].quantity -= 1;
+                                showNotification(`已減少${earliestExpiringProduct.name || '產品'}數量`);
+                                
+                                if (inventory[existingIndex].quantity === 0) {
+                                    if (confirm('產品數量已為0，是否要刪除此產品?')) {
+                                        removeItem(existingIndex);
+                                    }
+                                }
+                            } else {
+                                showNotification('產品數量已為0，無法再減少', false);
+                            }
+                        }
+                        
+                        saveInventory(); // 保存時會設置延遲同步
+                        renderTable();
+                        return;
+                    }
+                }
+            }
+            
+            // 如果處理後仍沒有找到現有產品，創建新產品
+            // 只有完整格式才使用日期，否則不設置日期
+            const useDate = !treatAsSimpleBarcode && date && isValidDate(date).isValid;
+            
+            const existingIndex = inventory.findIndex(item => 
+                item.barcode === barcode && 
+                item.date === (useDate ? date : null)
+            );
+            
+            if (existingIndex >= 0) {
+                if (currentMode === 'add') {
+                    inventory[existingIndex].quantity += 1;
+                    showNotification('已增加現有產品數量');
+                } else {
+                    if (inventory[existingIndex].quantity > 0) {
+                        inventory[existingIndex].quantity -= 1;
+                        showNotification('已減少現有產品數量');
+                        
+                        if (inventory[existingIndex].quantity === 0) {
+                            if (confirm('產品數量已為0，是否要刪除此產品?')) {
+                                removeItem(existingIndex);
+                            }
+                        }
+                    } else {
+                        showNotification('產品數量已為0，無法再減少', false);
+                    }
+                }
+            } else {
+                if (currentMode === 'add') {
+                    inventory.push({
+                        barcode: barcode,
+                        name: name,
+                        quantity: 1,
+                        date: useDate ? date : null
+                    });
+                    saveInventory(); // 保存時會設置延遲同步
+                    renderTable();
+                    showNotification('已添加新產品');
+                } else {
+                    showNotification('產品不存在，無法減少數量', false);
+                    return;
+                }
+            }
+            
+            saveInventory(); // 保存時會設置延遲同步
+            renderTable();
+        }
+        
+        // 手動添加產品
+        function addProductManually() {
+            const input = manualInput.value.trim();
+            
+            if (!input) {
+                showNotification('請輸入產品信息', false);
+                return;
+            }
+            
+            processProduct(input);
+            
+            // 清空手動輸入框
+            manualInput.value = '';
+        }
+        
+        // =========================
+        // 日期檢查功能
+        // =========================
+        
+        function isLeapYear(year) {
+            return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+        }
+        
+        function isValidDate(dateString) {
+            if (typeof dateString !== 'string') {
+                if (dateString == null) {
+                    return { isValid: false, message: '無效的格式' };
+                }
+                dateString = String(dateString);
+            }
+
+            if (!/^\d{8}$/.test(dateString)) {
+                return { isValid: false, message: '無效的格式' };
+            }
+            
+            const year = parseInt(dateString.substring(0, 4));
+            const month = parseInt(dateString.substring(4, 6));
+            const day = parseInt(dateString.substring(6, 8));
+            
+            if (month < 1 || month > 12) {
+                return { isValid: false, message: '無效的格式' };
+            }
+            
+            const daysInMonth = [
+                31, 
+                isLeapYear(year) ? 29 : 28, 
+                31, 30, 31, 30, 31, 31, 30, 31, 30, 31
+            ];
+            
+            if (day < 1 || day > daysInMonth[month - 1]) {
+                return { isValid: false, message: '無效的格式' };
+            }
+            
+            if (year < 1900 || year > 2100) {
+                return { isValid: false, message: '無效的格式' };
+            }
+            
+            return { isValid: true };
+        }
+        
+        function getDateStatus(dateString) {
+            if (typeof dateString !== 'string') {
+                if (dateString == null) {
+                    return { status: '無效日期', class: 'date-expired' };
+                }
+                dateString = String(dateString);
+            }
+
+            const validation = isValidDate(dateString);
+            if (!validation.isValid) {
+                return { status: '無效日期', class: 'date-expired' };
+            }
+            
+            const year = parseInt(dateString.substring(0, 4));
+            const month = parseInt(dateString.substring(4, 6)) - 1;
+            const day = parseInt(dateString.substring(6, 8));
+            
+            const inputDate = new Date(year, month, day);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            const diffTime = inputDate.getTime() - today.getTime();
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            
+            if (diffDays <0) {
+                return { status: '已過期', class: 'date-expired' };
+            } else if (diffDays === 0) {
+                return { status: '今天過期', class: 'date-tomorrow' };
+            } else if (diffDays === 1) {
+                return { status: '剩餘 1 天', class: 'date-tomorrow' };
+            } else {
+                return { status: '剩餘 ' + diffDays + ' 天', class: 'date-future' };
+            }
+        }
+        
+        function processDate(dateString) {
+            const validation = isValidDate(dateString);
+            if (!validation.isValid) {
+                return;
+            }
+            
+            const year = parseInt(dateString.substring(0, 4));
+            const month = parseInt(dateString.substring(4, 6)) - 1;
+            const day = parseInt(dateString.substring(6, 8));
+            
+            const inputDate = new Date(year, month, day);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            const diffTime = inputDate.getTime() - today.getTime();
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            
+            let status, statusClass;
+            if (diffDays < 0) {
+                status = "已過期";
+                statusClass = "expired";
+            } else if (diffDays === 1) {
+                status = "隔天過期";
+                statusClass = "tomorrow";
+            } else if (diffDays === 0) {
+                status = "今天過期";
+                statusClass = "tomorrow";
+            } else {
+                status = "尚未過期";
+                statusClass = "future";
+            }
+            
+            statusText.textContent = status;
+            statusText.className = `status ${statusClass}`;
+            
+            const dateFormatted = `${year}年${month + 1}月${day}日`;
+            if (diffDays < 0) {
+                daysText.textContent = `${dateFormatted} 已過期 ${Math.abs(diffDays)} 天`;
+            } else if (diffDays === 1) {
+                daysText.textContent = `${dateFormatted} 剩餘 ${diffDays} 天`;
+            } else if (diffDays === 0) {
+                daysText.textContent = `${dateFormatted} 剩餘 ${diffDays} 天`;
+            }  else {
+                daysText.textContent = `${dateFormatted} 剩餘 ${diffDays} 天`;
+            }
+            
+            resultDiv.style.display = 'block';
+            
+            resultTimeout = setTimeout(() => {
+                resultDiv.style.display = 'none';
+            }, 1500);
+        }
+        
+        // =========================
+        // 搜索掃描功能
+        // =========================
+        
+        function openSearchScan() {
+            searchScanContainer.style.display = 'flex';
+            searchScanStatus.textContent = ''; // 清空狀態文字
+        }
+        
+        function closeSearchScan() {
+            stopCamera();
+            searchScanContainer.style.display = 'none';
+        }
+        
+        // =========================
+        // 數據同步功能
+        // =========================
+        
+        toggleTokenVisibilityBtn.addEventListener('click', function() {
+            const type = githubTokenInput.getAttribute('type') === 'password' ? 'text' : 'password';
+            githubTokenInput.setAttribute('type', type);
+            this.innerHTML = type === 'password' ? '<i class="fas fa-eye"></i>' : '<i class="fas fa-eye-slash"></i>';
+        });
+        
+        function loadTokenFromStorage() {
+            const savedToken = localStorage.getItem('githubToken');
+            if (savedToken) {
+                githubTokenInput.value = savedToken;
+            }
+        }
+        
+        function saveTokenToStorage() {
+            if (githubTokenInput.value) {
+                localStorage.setItem('githubToken', githubTokenInput.value);
+            }
+        }
+        
+        function updateGistInfo() {
+            if (gistId) {
+                gistInfoDiv.style.display = 'block';
+                gistIdSpan.textContent = gistId;
+                gistFileNameSpan.textContent = 'inventory-data.json';
+                
+                if (lastSyncTime) {
+                    const syncDate = new Date(lastSyncTime);
+                    lastSyncSpan.textContent = `最後同步: ${syncDate.toLocaleString()}`;
+                } else {
+                    lastSyncSpan.textContent = '從未同步';
+                }
+            } else {
+                gistInfoDiv.style.display = 'none';
+            }
+        }
+        
+        function showSyncResult(message, isSuccess = true, isAutoSync = false) {
+            // 自動同步且正在顯示加載指示器時不顯示提示
+            if (isAutoSync && isSyncing) return;
+            
+            const statusClass = isSuccess ? 'sync-success' : 'sync-error';
+            syncResultDiv.innerHTML = `
+                <div class="sync-result ${statusClass}">
+                    <i class="fas ${isSuccess ? 'fa-check-circle' : 'fa-exclamation-circle'}"></i>
+                    <div>${message}</div>
+                </div>
+            `;
+            
+            setTimeout(() => {
+                syncResultDiv.innerHTML = '';
+            }, 5000);
+        }
+        
+        async function uploadToGist(isAutoSync = false) {
+            const token = githubTokenInput.value.trim();
+            if (!token) {
+                showSyncResult('請先輸入GitHub個人訪問令牌', false, isAutoSync);
+                return false;
+            }
+            
+            const description = gistDescriptionInput.value.trim() || '庫存系統數據同步';
+            const inventoryData = JSON.parse(localStorage.getItem('inventory') || '[]');
+            
+            if (inventoryData.length === 0) {
+                showSyncResult('沒有庫存數據可以上傳', false, isAutoSync);
+                return false;
+            }
+            
+            try {
+                if (!isAutoSync) {
+                    showSyncMessage('正在上傳數據到Gist...');
+                    showSyncResult('正在上傳數據到Gist...', true);
+                }
+                
+                const fileName = 'inventory-data.json';
+                const content = JSON.stringify({
+                    inventory: inventoryData,
+                    lastUpdated: new Date().toISOString(),
+                    version: '1.0'
+                }, null, 2);
+                
+                let response;
+                
+                if (gistId) {
+                    response = await fetch(`https://api.github.com/gists/${gistId}`, {
+                        method: 'PATCH',
+                        headers: {
+                            'Authorization': `token ${token}`,
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/vnd.github.v3+json'
+                        },
+                        body: JSON.stringify({
+                            description: description,
+                            files: {
+                                [fileName]: {
+                                    content: content
+                                }
+                            }
+                        })
+                    });
+                } else {
+                    response = await fetch('https://api.github.com/gists', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `token ${token}`,
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/vnd.github.v3+json'
+                        },
+                        body: JSON.stringify({
+                            description: description,
+                            public: false,
+                            files: {
+                                [fileName]: {
+                                    content: content
+                                }
+                            }
+                        })
+                    });
+                }
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    gistId = result.id;
+                    lastSyncTime = new Date().toISOString();
+                    
+                    localStorage.setItem('inventoryGistId', gistId);
+                    localStorage.setItem('inventoryLastSync', lastSyncTime);
+                    saveTokenToStorage();
+                    
+                    updateGistInfo();
+                    showSyncResult(`數據成功${gistId ? '更新' : '上傳'}到Gist！`, true, isAutoSync);
+                    
+                    if (!isAutoSync) {
+                        showNotification(`數據成功${gistId ? '更新' : '上傳'}到Gist！`);
+                    }
+                    
+                    return true;
+                } else {
+                    showSyncResult(`上傳失敗: ${result.message}`, false, isAutoSync);
+                    
+                    if (!isAutoSync) {
+                        showNotification(`上傳失敗: ${result.message}`, false);
+                    }
+                    
+                    return false;
+                }
+            } catch (error) {
+                console.error('上傳到Gist錯誤:', error);
+                showSyncResult(`上傳失敗: ${error.message}`, false, isAutoSync);
+                
+                if (!isAutoSync) {
+                    showNotification(`上傳失敗: ${error.message}`, false);
+                }
+                
+                return false;
+            }
+        }
+        
+        async function downloadFromGist(isAutoSync = false) {
+            const token = githubTokenInput.value.trim();
+            if (!token) {
+                showSyncResult('請先輸入GitHub個人訪問令牌', false, isAutoSync);
+                return false;
+            }
+            
+            if (!gistId) {
+                showSyncResult('沒有找到Gist ID，請先上傳數據或檢查同步狀態', false, isAutoSync);
+                return false;
+            }
+            
+            try {
+                if (!isAutoSync) {
+                    showSyncMessage('正在從Gist下載數據...');
+                    showSyncResult('正在從Gist下載數據...', true);
+                }
+                
+                const response = await fetch(`https://api.github.com/gists/${gistId}`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `token ${token}`,
+                        'Accept': 'application/vnd.github.v3+json'
+                    }
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    const fileName = 'inventory-data.json';
+                    if (result.files && result.files[fileName]) {
+                        const fileContent = result.files[fileName].content;
+                        const data = JSON.parse(fileContent);
+                        
+                        if (data.inventory) {
+                            localStorage.setItem('inventory', JSON.stringify(data.inventory));
+                            lastSyncTime = new Date().toISOString();
+                            localStorage.setItem('inventoryLastSync', lastSyncTime);
+                            
+                            inventory = data.inventory;
+                            renderTable();
+                            
+                            updateGistInfo();
+                            showSyncResult('數據成功從Gist下載並加載！', true, isAutoSync);
+                            
+                            if (!isAutoSync) {
+                                showNotification('數據成功從Gist下載並加載！');
+                            }
+                            
+                            return true;
+                        } else {
+                            showSyncResult('Gist中的數據格式不正確', false, isAutoSync);
+                            
+                            if (!isAutoSync) {
+                                showNotification('Gist中的數據格式不正確', false);
+                            }
+                            
+                            return false;
+                        }
+                    } else {
+                        showSyncResult('在Gist中找不到庫存數據文件', false, isAutoSync);
+                        
+                        if (!isAutoSync) {
+                            showNotification('在Gist中找不到庫存數據文件', false);
+                        }
+                        
+                        return false;
+                    }
+                } else {
+                    showSyncResult(`下載失敗: ${result.message}`, false, isAutoSync);
+                    
+                    if (!isAutoSync) {
+                        showNotification(`下載失敗: ${result.message}`, false);
+                    }
+                    
+                    return false;
+                }
+            } catch (error) {
+                console.error('從Gist下載錯誤:', error);
+                showSyncResult(`下載失敗: ${error.message}`, false, isAutoSync);
+                
+                if (!isAutoSync) {
+                    showNotification(`下載失敗: ${error.message}`, false);
+                }
+                
+                return false;
+            }
+        }
+        
+        async function checkGistStatus() {
+            const token = githubTokenInput.value.trim();
+            if (!token) {
+                showSyncResult('請先輸入GitHub個人訪問令牌', false);
+                return;
+            }
+            
+            if (!gistId) {
+                try {
+                    showSyncMessage('正在查找現有的Gist...');
+                    
+                    const response = await fetch('https://api.github.com/gists', {
+                        method: 'GET',
+                        headers: {
+                            'Authorization': `token ${token}`,
+                            'Accept': 'application/vnd.github.v3+json'
+                        }
+                    });
+                    
+                    const gists = await response.json();
+                    
+                    if (response.ok) {
+                        const inventoryGist = gists.find(gist => {
+                            return gist.files && gist.files['inventory-data.json'] &&
+                                   gist.description && gist.description.includes('庫存系統');
+                        });
+                        
+                        if (inventoryGist) {
+                            gistId = inventoryGist.id;
+                            localStorage.setItem('inventoryGistId', gistId);
+                            updateGistInfo();
+                            showSyncResult('找到現有的庫存數據Gist！', true);
+                            showNotification('找到現有的庫存數據Gist！');
+                        } else {
+                            showSyncResult('沒有找到現有的庫存數據Gist', false);
+                            showNotification('沒有找到現有的庫存數據Gist', false);
+                        }
+                    } else {
+                        showSyncResult(`查找Gist失敗: ${gists.message}`, false);
+                        showNotification(`查找Gist失敗: ${gists.message}`, false);
+                    }
+                } catch (error) {
+                    console.error('檢查Gist狀態錯誤:', error);
+                    showSyncResult(`檢查失敗: ${error.message}`, false);
+                    showNotification(`檢查失敗: ${error.message}`, false);
+                }
+                return;
+            }
+            
+            try {
+                showSyncMessage('正在檢查Gist狀態...');
+                
+                const response = await fetch(`https://api.github.com/gists/${gistId}`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `token ${token}`,
+                        'Accept': 'application/vnd.github.v3+json'
+                    }
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    updateGistInfo();
+                    showSyncResult('Gist狀態正常，可以進行同步操作', true);
+                    showNotification('Gist狀態正常，可以進行同步操作');
+                } else {
+                    showSyncResult(`檢查失敗: ${result.message}`, false);
+                    showNotification(`檢查失敗: ${result.message}`, false);
+                }
+            } catch (error) {
+                console.error('檢查Gist狀態錯誤:', error);
+                showSyncResult(`檢查失敗: ${error.message}`, false);
+                showNotification(`檢查失敗: ${error.message}`, false);
+            }
+        }
+        
+        // =========================
+        // 事件監聽器設置
+        // =========================
+        
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                const tabId = tab.getAttribute('data-tab');
+                
+                clearAllMessages();
+                
+                tabs.forEach(t => t.classList.remove('active'));
+                tabContents.forEach(tc => tc.classList.remove('active'));
+                
+                tab.classList.add('active');
+                document.getElementById(`${tabId}-tab`).classList.add('active');
+                
+                // 切換標籤時停止攝像頭
+                stopCamera();
+            });
+        });
+        
+        searchButton.addEventListener('click', searchInventory);
+        searchInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                searchInventory();
+            }
+        });
+        
+        searchCameraBtn.addEventListener('click', openSearchScan);
+        startCameraSearchBtn.addEventListener('click', () => initCamera('search'));
+        closeSearchScanBtn.addEventListener('click', closeSearchScan);
+        
+        sortByName.addEventListener('click', function() {
+            currentSortMethod = 'name';
+            renderTable();
+            showNotification('已按產品名稱排序');
+        });
+        
+        sortByBarcode.addEventListener('click', function() {
+            currentSortMethod = 'barcode';
+            renderTable();
+            showNotification('已按條碼排序');
+        });
+        
+        addModeBtn.addEventListener('click', () => setMode('add'));
+        subtractModeBtn.addEventListener('click', () => setMode('subtract'));
+        
+        // 設置模式
+        function setMode(mode) {
+            currentMode = mode;
+            if (mode === 'add') {
+                addModeBtn.classList.add('active');
+                subtractModeBtn.classList.remove('active');
+            } else {
+                subtractModeBtn.classList.add('active');
+                addModeBtn.classList.remove('active');
+            }
+        }
+        
+        manualAddBtn.addEventListener('click', addProductManually);
+        manualInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                addProductManually();
+            }
+        });
+        
+        startCameraBtn.addEventListener('click', () => initCamera('inventory'));
+        startCameraDateBtn.addEventListener('click', () => initCamera('date'));
+        
+        cancelEdit.addEventListener('click', closeEditModal);
+        saveEdit.addEventListener('click', saveEditItem);
+        
+        // 編輯模態框輸入框按Enter保存，不清空
+        editBarcode.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                saveEditItem();
+            }
+        });
+        
+        editName.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                saveEditItem();
+            }
+        });
+        
+        editQuantity.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                saveEditItem();
+            }
+        });
+        
+        editDate.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                saveEditItem();
+            }
+        });
+        
+        editModal.addEventListener('click', function(e) {
+            if (e.target === editModal) {
+                saveEditItem();
+            }
+        });
+        
+        uploadToGistBtn.addEventListener('click', () => uploadToGist(false));
+        downloadFromGistBtn.addEventListener('click', downloadFromGist);
+        checkGistBtn.addEventListener('click', checkGistStatus);
+        
+        githubTokenInput.addEventListener('blur', saveTokenToStorage);
+        
+        // 頁面關閉時停止攝像頭
+        window.addEventListener('beforeunload', stopCamera);
+        
+        // =========================
+        // 初始化
+        // =========================
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            renderTable();
+            loadTokenFromStorage();
+            updateGistInfo();
+            
+            // 頁面加載完成後延遲一段時間再進行自動同步，避免干擾初始加載
+            setTimeout(() => {
+                initialAutoSync();
+            }, 1000);
+            
+            showNotification('手機相機版庫存系統已就緒');
+        });
+    </script>
+</body>
+</html>
+    
